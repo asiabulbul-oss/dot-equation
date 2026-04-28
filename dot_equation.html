@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>e² + c² + a² = x²</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0f0f13;
+    color: #f0f0f0;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem;
+  }
+  h1 {
+    font-size: 1.1rem;
+    font-weight: 400;
+    letter-spacing: 0.15em;
+    color: #888;
+    margin-bottom: 2.5rem;
+    text-transform: uppercase;
+  }
+  .equation {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 24px;
+    margin-bottom: 3rem;
+    flex-wrap: wrap;
+  }
+  .var-block {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+  .dot-area {
+    width: 88px;
+    min-height: 240px;
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 0;
+  }
+  .dot-row { display: flex; gap: 4px; }
+  .dot {
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    transition: background 0.2s ease, opacity 0.2s ease;
+  }
+  .dot.overflow { opacity: 0.18; }
+  .label {
+    font-size: 20px;
+    font-weight: 500;
+    color: #f0f0f0;
+    position: relative;
+    display: inline-block;
+    margin-top: 4px;
+  }
+  .dot-hat {
+    position: absolute;
+    top: -8px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+  }
+  .count-label { font-size: 12px; color: #555; margin-top: 2px; }
+  .op {
+    font-size: 28px;
+    color: #444;
+    font-weight: 300;
+    padding-bottom: 8px;
+  }
+  .controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 20px;
+    max-width: 560px;
+    width: 100%;
+    margin-bottom: 1.5rem;
+  }
+  .ctrl {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+  .ctrl label { font-size: 13px; color: #666; letter-spacing: 0.05em; }
+  input[type=range] { width: 100%; accent-color: #7c9fff; cursor: pointer; }
+  .val { font-size: 14px; font-weight: 500; color: #ccc; }
+  .cnt { font-size: 11px; color: #444; }
+  .budget-wrap { max-width: 560px; width: 100%; margin-top: 0.5rem; }
+  .budget-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: #555;
+    margin-bottom: 6px;
+  }
+  .budget-track { height: 5px; background: #1e1e26; border-radius: 3px; overflow: hidden; }
+  .budget-fill { height: 100%; border-radius: 3px; transition: width 0.2s ease, background 0.2s ease; }
+  .over { color: #f05070 !important; font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>e² + c² + a² = x²</h1>
+<div class="equation" id="eq"></div>
+<div class="controls">
+  <div class="ctrl">
+    <label>e² scale</label>
+    <input type="range" min="0" max="10" value="3" step="1" id="sl-e" />
+    <div class="val" id="v-e">3</div>
+    <div class="cnt" id="cnt-e">30 dots</div>
+  </div>
+  <div class="ctrl">
+    <label>c² scale</label>
+    <input type="range" min="0" max="10" value="2" step="1" id="sl-c" />
+    <div class="val" id="v-c">2</div>
+    <div class="cnt" id="cnt-c">20 dots</div>
+  </div>
+  <div class="ctrl">
+    <label>a² scale</label>
+    <input type="range" min="0" max="10" value="1" step="1" id="sl-a" />
+    <div class="val" id="v-a">1</div>
+    <div class="cnt" id="cnt-a">10 dots</div>
+  </div>
+</div>
+<div class="budget-wrap">
+  <div class="budget-label">
+    <span>x² total</span>
+    <span id="budget-num">60 / 100 dots</span>
+  </div>
+  <div class="budget-track">
+    <div class="budget-fill" id="budget-fill" style="width:60%;background:#4a9eff"></div>
+  </div>
+</div>
+
+<script>
+const COLS = 5, MAX = 100;
+const RANGES = {
+  e: { start: 190, end: 280 },
+  c: { start: 310, end: 400 },
+  a: { start: 60,  end: 150 },
+};
+
+function getDotColors(count, s, e) {
+  if (!count) return [];
+  return Array.from({ length: count }, (_, i) => {
+    const t = count === 1 ? 0.5 : i / (count - 1);
+    return `hsl(${(s + t * (e - s)) % 360}, 88%, 58%)`;
+  });
+}
+
+function makeRows(colors, overflowFrom) {
+  const rows = [];
+  for (let i = 0; i < colors.length; i += COLS) {
+    const row = document.createElement('div');
+    row.className = 'dot-row';
+    colors.slice(i, i + COLS).forEach((c, j) => {
+      const d = document.createElement('div');
+      const idx = i + j;
+      d.className = 'dot' + (overflowFrom !== undefined && idx >= overflowFrom ? ' overflow' : '');
+      d.style.background = c;
+      row.appendChild(d);
+    });
+    rows.push(row);
+  }
+  return rows;
+}
+
+function varBlock(labelHTML, dotRows, hatColor) {
+  const b = document.createElement('div');
+  b.className = 'var-block';
+  const area = document.createElement('div');
+  area.className = 'dot-area';
+  dotRows.forEach(r => area.appendChild(r));
+  const lbl = document.createElement('div');
+  lbl.className = 'label';
+  lbl.innerHTML = labelHTML;
+  if (hatColor) {
+    const h = document.createElement('span');
+    h.className = 'dot-hat';
+    h.style.background = hatColor;
+    lbl.appendChild(h);
+  }
+  b.appendChild(area);
+  b.appendChild(lbl);
+  return b;
+}
+
+function op(s) {
+  const el = document.createElement('div');
+  el.className = 'op';
+  el.textContent = s;
+  return el;
+}
+
+function render() {
+  const eV = +document.getElementById('sl-e').value;
+  const cV = +document.getElementById('sl-c').value;
+  const aV = +document.getElementById('sl-a').value;
+  const eN = eV * 10;
+  const cN = cV * 10;
+  const aN = aV * 10;
+  const total = eN + cN + aN;
+  const over = total > MAX;
+
+  document.getElementById('v-e').textContent = eV;
+  document.getElementById('v-c').textContent = cV;
+  document.getElementById('v-a').textContent = aV;
+  document.getElementById('cnt-e').textContent = eN + ' dots';
+  document.getElementById('cnt-c').textContent = cN + ' dots';
+  document.getElementById('cnt-a').textContent = aN + ' dots';
+
+  const fill = document.getElementById('budget-fill');
+  const num = document.getElementById('budget-num');
+  fill.style.width = Math.min(100, Math.round(total / MAX * 100)) + '%';
+  fill.style.background = over ? '#f05070' : '#4a9eff';
+  num.textContent = total + ' / 100 dots';
+  num.className = over ? 'over' : '';
+
+  const eC = getDotColors(eN, RANGES.e.start, RANGES.e.end);
+  const cC = getDotColors(cN, RANGES.c.start, RANGES.c.end);
+  const aC = getDotColors(aN, RANGES.a.start, RANGES.a.end);
+
+  const eCap = over ? Math.max(0, MAX - cN - aN) : eN;
+  const cCap = over ? Math.max(0, MAX - eN - aN) : cN;
+  const aCap = over ? Math.max(0, MAX - eN - cN) : aN;
+
+  const xRows = makeRows([...eC, ...cC, ...aC], MAX);
+
+  const eq = document.getElementById('eq');
+  eq.innerHTML = '';
+  eq.appendChild(varBlock('e²', makeRows(eC, eCap < eN ? eCap : undefined), 'hsl(235,88%,62%)'));
+  eq.appendChild(op('+'));
+  eq.appendChild(varBlock('c²', makeRows(cC, cCap < cN ? cCap : undefined), 'hsl(355,88%,62%)'));
+  eq.appendChild(op('+'));
+  eq.appendChild(varBlock('a²', makeRows(aC, aCap < aN ? aCap : undefined), 'hsl(105,88%,52%)'));
+  eq.appendChild(op('='));
+  eq.appendChild(varBlock('x²', xRows, null));
+}
+
+['sl-e','sl-c','sl-a'].forEach(id => document.getElementById(id).addEventListener('input', render));
+render();
+</script>
+</body>
+</html>
